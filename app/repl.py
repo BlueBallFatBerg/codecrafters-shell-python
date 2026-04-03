@@ -27,7 +27,6 @@ class REPL(BaseModel):
     completer: Optional[Completer] = Field(default=None)
     histfile: Optional[str] = Field(default=None)
 
-    _worker_thread: Optional[threading.Thread] = PrivateAttr(default=None)
     _terminate_event: threading.Event = PrivateAttr(default_factory=threading.Event)
 
     def __init__(self, *args, **kwargs):
@@ -35,23 +34,17 @@ class REPL(BaseModel):
         self.completer = Completer(namespace=list(get_all_cmds()))
         self.histfile = os.getenv("HISTFILE")
 
-        # self._terminate_event.clear()
-        # self._worker_thread = threading.Thread(target=self._run)
-
         signal.signal(signal.SIGINT, self.stop)  # def handler(signum, frame):
 
     def __del__(self):
         self.stop()
 
     def start(self):
-        # self._worker_thread.start()
         self._run()
 
     def stop(self):
         self.status = REPLStats.TERMINATING
         self._terminate_event.set()
-        if self._worker_thread and self._worker_thread.is_alive():
-            self._worker_thread.join()
 
     def _worker_init(self):
         readline.set_completer(self.completer.complete)
@@ -60,9 +53,6 @@ class REPL(BaseModel):
         else:
             readline.parse_and_bind("tab: complete")        # Linux/GNU
         readline.set_auto_history(False)
-        # readline.read_history_file(self.histfile)
-        # if os.getenv("HISTCONTROL"):
-        #     del os.environ["HISTCONTROL"]
         if self.histfile:
             History.read_history(self.histfile)
             atexit.register(History.edit_history, self.histfile, "w")
